@@ -10,9 +10,9 @@ def download_pubtator_xml(pmc_id, output_dir):
     """
     # Construct the PubTator API URL
     # ORIGINAL
-    # url = f"https://www.ncbi.nlm.nih.gov/research/pubtator-api/publications/pmc_export/biocxml?pmcids={pmc_id}"
+    url = f"https://www.ncbi.nlm.nih.gov/research/pubtator-api/publications/pmc_export/biocxml?pmcids={pmc_id}"
     # ALTERNATIVE
-    url = f"https://www.ncbi.nlm.nih.gov/research/pubtator3-api/publications/export/biocxml?pmcids={pmc_id}&full=true"
+    # url = f"https://www.ncbi.nlm.nih.gov/research/pubtator3-api/publications/export/biocxml?pmcids={pmc_id}&full=true"
 
     # Make the request
     response = requests.get(url)
