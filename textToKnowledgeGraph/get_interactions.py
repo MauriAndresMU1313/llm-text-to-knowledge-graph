@@ -1,6 +1,6 @@
 import warnings
 from langchain_core.prompts import ChatPromptTemplate
-from langchain.output_parsers.openai_functions import JsonKeyOutputFunctionsParser 
+from langchain_core.runnables import RunnableLambda
 from .bel_model import get_bel_extraction_model
 from importlib.resources import files
 warnings.filterwarnings("ignore")
@@ -11,8 +11,8 @@ def get_prompt(identifier, filepath):
     content = files("textToKnowledgeGraph").joinpath(filepath).read_text(encoding="utf-8")
 
     # Check for BOM and remove it
-    if content.startswith("\ufeff"):
-        content = content.lstrip("\ufeff")
+    if content.startswith("﻿"):
+        content = content.lstrip("﻿")
 
     # split into lines (no .decode needed)
     lines = content.splitlines()
@@ -39,17 +39,8 @@ def build_bel_extraction_chain(prompt_text: str, api_key: str = None, model: str
     """
     Creates and returns a BEL (Biological Expression Language) extraction processing chain.
 
-    This function constructs a prompt template for a chat-based language model, using the provided
-    system prompt text. The template expects user input containing a text and its annotations.
-    The resulting chain processes the input through a BEL extraction model and parses the output
-    to extract the "interactions" key from the model's JSON response.
-
-    Args:
-        prompt_text (str): The system prompt text to guide the BEL extraction process.
-
-    Returns:
-        A composed chain that takes annotated text as input, runs BEL extraction, and outputs
-        the extracted interactions in structured format.
+    The chain runs the annotated text through a provider-agnostic structured-output model
+    and returns the list of extracted interactions (each a dict with bel_statement/evidence).
     """
     ann_prompt = ChatPromptTemplate.from_messages([
         ("system", prompt_text),
@@ -58,7 +49,12 @@ def build_bel_extraction_chain(prompt_text: str, api_key: str = None, model: str
 
     bel_extraction_model = get_bel_extraction_model(api_key, model)
     if bel_extraction_model is None:
-        raise ValueError("BEL extraction model could not be loaded. Please check your API key or model configuration.")
+        raise ValueError("BEL extraction model could not be loaded. Please check your model/backend configuration.")
     else:
         print("BEL extraction model loaded successfully.")
-    return ann_prompt | bel_extraction_model | JsonKeyOutputFunctionsParser(key_name="interactions")
+
+    # with_structured_output returns a BELInteractions object; expose its .interactions
+    # as a list of dicts, matching what the old JsonKeyOutputFunctionsParser produced.
+    return ann_prompt | bel_extraction_model | RunnableLambda(
+        lambda r: [i.model_dump() for i in r.interactions] if r else []
+    )

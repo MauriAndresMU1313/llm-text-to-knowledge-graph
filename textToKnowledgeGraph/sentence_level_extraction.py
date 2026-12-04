@@ -39,8 +39,8 @@ def _build_chain(prompt_file, prompt_identifier, api_key, model="gpt-4o-mini"):
 llm_results = {}
 
 
-#Extracting BEL interactions from sentences with annotations using llm
-def llm_bel_processing(paragraphs, api_key, 
+# Extracting BEL interactions from sentences with annotations using llm
+def llm_bel_processing(paragraphs, api_key,
                        prompt_file="prompt_file_v7.txt",
                        prompt_identifier="general prompt",
                        model="gpt-4o-mini"):
@@ -58,11 +58,16 @@ def llm_bel_processing(paragraphs, api_key,
             for ann in annotations
             if "db" in ann and "entry_name" in ann
         ]
-        # Invoke the BEL extraction chain with the sentence and cleaned annotations
-        results = bel_extraction_chain.invoke({
-            "text": sentence,
-            "annotations": clean_annotations
-        })
+        # Invoke the BEL extraction chain; a broken completion for one paragraph
+        # (e.g. a truncated/looping response) is skipped, not fatal to the paper.
+        try:
+            results = bel_extraction_chain.invoke({
+                "text": sentence,
+                "annotations": clean_annotations
+            })
+        except Exception as exc:
+            logging.warning(f"paragraph {index} skipped: {exc}")
+            results = []
 
         llm_results["LLM_extractions"].append({
             "Index": index,

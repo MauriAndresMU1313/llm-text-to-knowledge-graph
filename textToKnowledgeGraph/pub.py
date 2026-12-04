@@ -9,7 +9,10 @@ def download_pubtator_xml(pmc_id, output_dir):
     Downloads the XML file from PubTator API using PMCID and saves it in the specified output directory.
     """
     # Construct the PubTator API URL
-    url = f"https://www.ncbi.nlm.nih.gov/research/pubtator-api/publications/pmc_export/biocxml?pmcids={pmc_id}"
+    # ORIGINAL
+    # url = f"https://www.ncbi.nlm.nih.gov/research/pubtator-api/publications/pmc_export/biocxml?pmcids={pmc_id}"
+    # ALTERNATIVE
+    url = f"https://www.ncbi.nlm.nih.gov/research/pubtator3-api/publications/export/biocxml?pmcids={pmc_id}&full=true"
 
     # Make the request
     response = requests.get(url)

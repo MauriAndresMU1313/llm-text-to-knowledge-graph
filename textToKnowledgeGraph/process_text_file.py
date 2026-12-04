@@ -2,7 +2,8 @@ import os
 import re
 # import json
 from markitdown import MarkItDown
-from openai import OpenAI  
+from langchain_core.messages import SystemMessage, HumanMessage
+from .llm_backend import get_chat_model
 
 
 def clean_paragraph(text: str) -> str:
@@ -13,14 +14,12 @@ def clean_paragraph(text: str) -> str:
     return text.strip()  # Remove leading/trailing spaces
 
 
-def process_text_with_llm(text: str, api_key: str, model="gpt-4o") -> dict:
+def process_text_with_llm(text: str, api_key: str = None, model="gpt-4o") -> dict:
     """
-    Uses GPT-4o to remove unwanted sections and split text into structured paragraphs.
+    Uses the configured backend (Ollama/Anthropic/OpenAI) to remove unwanted sections
+    and split text into structured paragraphs.
     """
-    if not api_key:
-        raise ValueError("Missing API Key. Please provide a valid API key.")
-
-    client = OpenAI(api_key=api_key)  
+    chat = get_chat_model(api_key=api_key, model=model)
 
     prompt = (
         "You are an AI assistant that processes scientific papers. "
@@ -28,7 +27,7 @@ def process_text_with_llm(text: str, api_key: str, model="gpt-4o") -> dict:
         " 'Author's list', 'Keywords', while ensuring that all other scientific content is preserved. "
         "Do NOT remove the 'Abstract' section, but do NOT include the word 'Abstract' in the output. "
         "For all section headings (e.g., 'Introduction', 'Methods', 'Results'), remove the heading itself and only "
-        " return the content below it.\n\n " 
+        " return the content below it.\n\n "
         "For example, if the input is:\n"
         "'Introduction\\n\\nThis study examines...'\n"
         "Your output should be:\n"
@@ -44,15 +43,12 @@ def process_text_with_llm(text: str, api_key: str, model="gpt-4o") -> dict:
         "Input Text:\n" + text
     )
 
-    response = client.chat.completions.create(
-        model=model,
-        messages=[{"role": "system", "content": "You are an AI that processes text."},
-                  {"role": "user", "content": prompt}],
-        temperature=0,
-        max_tokens=10000
-    )
+    response = chat.invoke([
+        SystemMessage(content="You are an AI that processes text."),
+        HumanMessage(content=prompt),
+    ])
 
-    output_text = response.choices[0].message.content.strip()
+    output_text = response.content.strip()
 
     paragraphs = output_text.split("\n\n")  # Split at double newlines
     structured_data = {str(i + 1): {"text": clean_paragraph(para)} for i, para in enumerate(paragraphs) if para.strip()}
@@ -62,9 +58,8 @@ def process_text_with_llm(text: str, api_key: str, model="gpt-4o") -> dict:
 
 def process_paper(pdf_path: str = None, txt_path: str = None) -> str:
     """
-    Extracts text from a scientific paper (PDF or TXT) using MarkItDown.
-    Passes the extracted text to GPT-4o for unwanted section removal and paragraph structuring.
-    Saves the final processed text as a JSON file.
+    Extracts text from a scientific paper (PDF or TXT) using MarkItDown,
+    then passes it to the configured backend for section removal and paragraph structuring.
     """
     if not pdf_path and not txt_path:
         raise ValueError("Either `pdf_path` or `txt_path` must be provided.")
@@ -81,14 +76,10 @@ def process_paper(pdf_path: str = None, txt_path: str = None) -> str:
     if file_extension not in [".pdf", ".txt"]:
         raise ValueError("Unsupported file format. Only .txt and .pdf are allowed.")
 
-    #Extract text using MarkItDown
+    # Extract text using MarkItDown
     md = MarkItDown()
     result = md.convert(file_path)
     extracted_text = result.text_content
 
-    api_key = os.getenv("OPENAI_API_KEY")  # Ensure API key is set in the environment
-    if not api_key:
-        raise ValueError("Missing OpenAI API Key. Set it using 'export OPENAI_API_KEY=your_key'.")
-
-    structured_paragraphs = process_text_with_llm(extracted_text, api_key)
+    structured_paragraphs = process_text_with_llm(extracted_text)
     return structured_paragraphs

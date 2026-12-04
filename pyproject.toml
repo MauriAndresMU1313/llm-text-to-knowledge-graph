@@ -29,6 +29,8 @@ dependencies = [
   "gilda==1.4.0",
   "markitdown[all]",
   "nltk",
+  "langchain-ollama>=0.2",
+# "langchain-anthropic>=0.2"
 ]
 
 classifiers = [
